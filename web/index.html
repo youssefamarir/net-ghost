@@ -243,9 +243,64 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
   <button data-v="tools"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>Tools</button>
   <button data-v="dev"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/></svg>Device</button>
 <button data-v="cable"><svg viewBox="0 0 24 24"><path d="M8 3h8v6H8zM12 9v5a5 5 0 0 0 5 5h4M4 21v-6h6v6z"/></svg>Cable</button><button data-v="poe"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg>PoE</button><button data-v="swcfg"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h3M17 12h3M12 4v3M12 17v3"/></svg>Config</button>
+<button data-v="cyber"><svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8M12 17v4M6 9l3 3-3 2M12 13h5"/></svg>Cyberdeck</button>
 </nav>
 
 <main>
+
+<section class="view" id="v-cyber">
+  <div class="hero">
+    <div class="where">FIELD WORKBENCH</div>
+    <h1>Observe. Record. Diagnose.</h1>
+    <p class="muted">Local tools and files. Capture traffic only on networks you own or have permission to inspect.</p>
+    <div class="strip"><span id="cy-storage">Checking storage…</span><span id="cy-channel">Channel —</span></div>
+  </div>
+  <div class="grid two">
+    <div class="panel">
+      <h2>Wi-Fi survey</h2>
+      <p class="muted">Log APs and signal strength to CSV. Scans repeat every 15 seconds while logging.</p>
+      <div class="actions"><button class="btn go" id="cy-survey-on">Start survey log</button><button class="btn" id="cy-survey-off">Stop survey</button><button class="btn" id="cy-refresh-aps">Refresh APs</button></div>
+      <p class="note" id="cy-survey-state">Survey stopped</p>
+      <div class="rows" id="cy-aps"></div>
+    </div>
+    <div class="panel accent-orange">
+      <h2>Packet recorder</h2>
+      <p class="muted">Wi-Fi includes Radiotap signal/channel metadata. Ethernet records frames arriving at this port. PCAP files use 512-byte snapshots and stop at 2 MB.</p>
+      <label class="fld"><span>Wi-Fi filter</span><select id="cy-bssid"><option value="">All visible frames on current channel</option></select></label>
+      <label class="fld"><span>Duration</span><select id="cy-duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></label>
+      <p class="note">Join the target Wi-Fi first if it uses a different channel.</p>
+      <div class="actions"><button class="btn go" id="cy-capture-wifi">Record Wi-Fi</button><button class="btn" id="cy-capture-eth">Record Ethernet</button><button class="btn bad" id="cy-capture-stop">Stop recording</button></div>
+      <p id="cy-capture-state">No capture running</p>
+      <progress id="cy-capture-progress" max="2097152" value="0" style="width:100%;accent-color:#22d3ee"></progress>
+      <div class="rows">
+        <div class="row"><span>Frames / queue drops</span><b id="cy-frames">0 / 0</b></div>
+        <div class="row"><span>Deauth / disassociation observed</span><b id="cy-disconnects">0 / 0</b></div>
+        <div class="row"><span>Probe requests observed</span><b id="cy-probes">0</b></div>
+      </div>
+      <p class="note">These are observed management frames. Disconnect frames can be part of normal network operation.</p>
+    </div>
+    <div class="panel">
+      <h2>BLE observer</h2>
+      <p class="muted">An eight-second passive advertisement scan shows up to 20 devices with signal strength and address type. Results save to CSV.</p>
+      <button class="btn go" id="cy-ble-scan">Scan BLE</button>
+      <p class="note" id="cy-ble-state">Ready</p>
+      <div class="rows" id="cy-ble-devices"></div>
+    </div>
+    <div class="panel">
+      <h2>Diagnostic sequence</h2>
+      <p class="muted">Run up to six steps in order. Use ping, dns, port or trace followed by a host. Results appear in the Tools log.</p>
+      <textarea id="cy-sequence" rows="5" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0a121d;color:#e8f4ff;border:1px solid #26384d;border-radius:12px;padding:12px;font:13px monospace" placeholder="ping 192.168.4.1&#10;dns example.com&#10;port 192.168.4.1:80"></textarea>
+      <div class="actions"><button class="btn go" id="cy-run">Run sequence</button><button class="btn" id="cy-tools">Open network tools</button></div>
+      <p class="note" id="cy-sequence-state">No sequence running</p>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Files on this tester</h2>
+    <p class="muted">Download PCAP files for Wireshark and CSV logs for analysis. Stop recording before downloading its file.</p>
+    <button class="btn" id="cy-files-refresh">Refresh files</button><div class="rows" id="cy-files"></div>
+  </div>
+  <p class="note" role="status" id="cy-message"></p>
+</section>
 
 <section class="view on" id="v-port">
   <div class="grid two">
@@ -510,6 +565,18 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 <section class="view" id="v-dev">
   <div class="grid two">
     <div class="panel">
+      <h2>BME688 environment</h2>
+      <p class="note" id="e-status">Searching for the connected sensor</p>
+      <div class="rows">
+        <div class="row"><span>Temperature</span><b id="e-temp">--</b></div>
+        <div class="row"><span>Relative humidity</span><b id="e-humidity">--</b></div>
+        <div class="row"><span>Pressure</span><b id="e-pressure">--</b></div>
+        <div class="row"><span>Gas resistance</span><b id="e-gas">--</b></div>
+        <div class="row"><span>I2C connection</span><b id="e-bus">--</b></div>
+      </div>
+      <p class="note">Gas resistance is a raw sensor reading. An air-quality index requires a separate calibrated algorithm.</p>
+    </div>
+    <div class="panel">
       <h2>This tester</h2>
       <div class="rows">
         <div class="row"><span>Uptime</span><b id="d-up">--</b></div>
@@ -618,7 +685,7 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
       <label class="fld stack"><span>Link quality target</span><input type="text" name="qhost" placeholder="gateway"></label>
 
       <div class="sub-h">Bluetooth</div>
-      <label class="fld"><span>Bluetooth on</span><span class="sw"><input type="checkbox" name="ble"><i></i></span></label>
+      <label class="fld"><span>Bluetooth on (restarts tester)</span><span class="sw"><input type="checkbox" name="ble"><i></i></span></label>
       <label class="fld"><span>Require PIN pairing (PIN shows on the tester)</span><span class="sw"><input type="checkbox" name="ble_pin"><i></i></span></label>
       <label class="fld stack"><span>Bluetooth GUI link (where you host ble.html, must be https://)</span><input type="url" name="ble_url" placeholder="https://yourname.github.io/netally-buster/ble.html"></label>
       <div class="actions"><button class="btn" type="button" id="b-bleforget">Forget paired phones</button></div>
@@ -729,6 +796,7 @@ $('w-aps').onclick=e=>{const r=e.target.closest('.ap');if(r&&r.dataset.s){$('f-s
 
 
 function showView(v){S.view=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+if(v==='cyber'){cyberTick=0;showSurvey(S.d);pollCyber()}
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
   $('b-gear').classList.toggle('on',v==='set');window.scrollTo(0,0)}
 $('b-gear').onclick=()=>{showView('set');loadSettings()};
@@ -895,6 +963,13 @@ function render(d){
   }
   if(S.view==='tools')txt('tl-state',d.tool?(d.sweep?`probing ${d.sweep_done}/254, ${d.sweep_found} found`:'running…'):'');
   if(S.view==='dev'){
+    const E=D.environment||{};
+    txt('e-status',E.status||'Sensor starting');
+    txt('e-temp',E.valid ? (D.units_c ? E.temperature_c.toFixed(1)+' °C' : E.temperature_f.toFixed(1)+' °F') : '--');
+    txt('e-humidity',E.valid ? E.humidity_pct.toFixed(1)+' %RH' : '--');
+    txt('e-pressure',E.valid ? E.pressure_hpa.toFixed(1)+' hPa' : '--');
+    txt('e-gas',E.gas_valid ? E.gas_kohm.toFixed(1)+' kΩ' : E.valid ? 'Heater warming' : '--');
+    txt('e-bus',E.present ? '0x'+E.address.toString(16)+' · SDA '+E.sda+' / SCL '+E.scl : 'Check 3.3V, GND, SDA and SCL');
     txt('d-up',dur(D.up));txt('d-chip',D.units_c?((D.chip_f-32)*5/9).toFixed(1)+' °C':D.chip_f.toFixed(1)+' °F');txt('d-heap',`${Math.round(D.heap/1024)} KB (lowest ${Math.round(D.heap_min/1024)} KB)`);
     txt('d-fw','v'+D.fw);txt('d-batt',!B.enabled?'not fitted (Settings)':!B.present?'no reading on GPIO4':`${B.pct}%, ${B.v.toFixed(2)} V${B.charging?', charging':''}`);txt('d-rst',D.reset);txt('d-ble',(D.ble_conn?(D.ble_secure?'phone paired, encrypted':'phone connected'):D.ble?`advertising as "${D.ble_name}"`:'off')+(D.ble_bonds?` · ${D.ble_bonds} paired`:''));
     txt('d-ap',`${d.gui.ssid}, ${D.ap_clients} connected`);txt('d-mqtt',D.mqtt?'connected':'not connected');
@@ -945,7 +1020,90 @@ $('sw-apply').onclick=async()=>{
   toast('Applying...');if(swPoll)clearInterval(swPoll);swPoll=setInterval(swRefresh,1200);swRefresh();};
 
 
+let cyberTick=0;
+async function cyberAction(action){
+  try{
+    const query=new URLSearchParams({action,seconds:$('cy-duration').value,bssid:$('cy-bssid').value});
+    const reply=await fetch('/api/cyber?'+query,{method:'POST'});
+    txt('cy-message',reply.ok?'Request accepted.':await reply.text());await pollCyber();
+  }catch(e){txt('cy-message','The tester is temporarily unavailable. Retry in a moment.')}
+}
+function cyberRows(element,items){
+  const root=$(element);root.replaceChildren();
+  for(const [left,right] of items){
+    const row=document.createElement('div');row.className='row';
+    const label=document.createElement('span');label.textContent=left;
+    const value=document.createElement('b');value.textContent=right;
+    row.append(label,value);root.append(row);
+  }
+}
+function showSurvey(d){
+  if(!d||!d.wifi)return;
+  const points=(d.wifi.aps||[]).map(a=>({ssid:a.s,bssid:a.b,rssi:a.r,ch:a.c}));
+  cyberRows('cy-aps',points.map(a=>[a.ssid||'(hidden)',a.rssi+' dBm · ch '+a.ch+' · '+a.bssid]));
+  const select=$('cy-bssid'), selected=select.value;
+  select.replaceChildren(new Option('All visible frames on current channel',''));
+  for(const a of points)select.add(new Option((a.ssid||'(hidden)')+' · ch '+a.ch+' · '+a.rssi+' dBm',a.bssid));
+  if(selected&&!points.some(a=>a.bssid===selected))select.add(new Option('Selected BSSID '+selected,selected));
+  select.value=selected;
+}
+async function cyberFiles(){
+  try{
+    const response=await fetch('/api/files',{cache:'no-store'});if(!response.ok)throw Error();
+    const files=await response.json(),root=$('cy-files');root.replaceChildren();
+    if(!files.length){root.textContent='No recorded files yet.';return}
+    for(const file of files){
+      const row=document.createElement('div');row.className='row';
+      const label=document.createElement('span');label.textContent=file.name+' · '+(file.size/1024).toFixed(1)+' KB';
+      const actions=document.createElement('span');
+      if(file.active){actions.textContent='Recording'}
+      else{
+        const link=document.createElement('a');link.className='btn';link.textContent='Download';
+        link.href='/api/file?name='+encodeURIComponent(file.name);link.download=file.name;
+        const remove=document.createElement('button');remove.className='btn bad';remove.textContent='Delete';
+        remove.onclick=async()=>{if(!confirm('Delete '+file.name+'?'))return;const r=await fetch(link.href,{method:'DELETE'});if(!r.ok)txt('cy-message',await r.text());await cyberFiles()};
+        actions.append(link,remove);
+      }
+      row.append(label,actions);root.append(row);
+    }
+  }catch(e){txt('cy-message','Could not load files. Try Refresh files.')}
+}
+async function pollCyber(){
+  try{
+    const response=await fetch('/api/cyber',{cache:'no-store'});if(!response.ok)throw Error();
+    const c=await response.json();
+    txt('cy-storage',c.storage?(c.used/1048576).toFixed(1)+' / '+(c.total/1048576).toFixed(1)+' MB used':'Storage unavailable');
+    txt('cy-channel','Wi-Fi channel '+c.channel);
+    txt('cy-survey-state',c.survey?'Logging AP surveys every 15 seconds':'Survey stopped');
+    txt('cy-capture-state',c.capture?c.file+' · '+Math.max(0,c.seconds_left)+' seconds left':c.message);
+    $('cy-capture-progress').value=c.bytes;
+    txt('cy-frames',c.saved+' / '+c.dropped);txt('cy-disconnects',c.deauth+' / '+c.disassoc);txt('cy-probes',c.probes);
+    $('cy-capture-wifi').disabled=$('cy-capture-eth').disabled=!!c.capture;
+    $('cy-capture-stop').disabled=!c.capture;
+    $('cy-survey-on').disabled=!!c.survey;$('cy-survey-off').disabled=!c.survey;
+    txt('cy-ble-state',c.ble.message);$('cy-ble-scan').disabled=!!c.ble.busy;
+    cyberRows('cy-ble-devices',c.ble.devices.map(d=>[d.name||d.address,d.rssi+' dBm · '+d.address+' · '+(d.type?'random':'public')]));
+    txt('cy-sequence-state',c.script);$('cy-run').disabled=!!c.script_running;
+    if(!c.ble.busy&&cyberTick++%5===0){
+      const status=await fetch('/api/status',{cache:'no-store'});
+      if(status.ok){S.d=await status.json();showSurvey(S.d)}
+      await cyberFiles();
+    }
+  }catch(e){txt('cy-message','Could not reach the workbench. The tester may be restarting.')}
+}
+for(const [id,action] of [['cy-survey-on','survey-on'],['cy-survey-off','survey-off'],['cy-capture-wifi','capture-wifi'],['cy-capture-eth','capture-eth'],['cy-capture-stop','capture-stop'],['cy-ble-scan','ble-scan']])
+  $(id).onclick=()=>cyberAction(action);
+$('cy-files-refresh').onclick=cyberFiles;
+$('cy-refresh-aps').onclick=async()=>{await post('/api/action?a=scan');cyberTick=0;setTimeout(pollCyber,2000)};
+$('cy-tools').onclick=()=>document.querySelector('button[data-v="tools"]').click();
+$('cy-run').onclick=async()=>{
+  try{const r=await fetch('/api/sequence',{method:'POST',headers:{'Content-Type':'text/plain'},body:$('cy-sequence').value});
+  txt('cy-message',r.ok?'Sequence started.':await r.text());await pollCyber();}
+  catch(e){txt('cy-message','The sequence could not start. Retry in a moment.')}
+};
+
 async function poll(){
+  if(S.view==='cyber'){await pollCyber();setTimeout(poll,2000);return}
   try{const r=await fetch('/api/status',{cache:'no-store'});S.d=await r.json();render(S.d);$('top').classList.remove('stale')}
   catch(e){$('top').classList.add('stale')}
   pollLog();

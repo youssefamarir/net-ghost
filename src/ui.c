@@ -9,6 +9,9 @@
 #include "lvgl.h"
 #include "buster.h"
 #include "ui.h"
+#include "cyber.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 
 #define C_BG      0x05080C
@@ -32,9 +35,9 @@
 
 
 enum {
-    P_HOME, P_DEV, P_POWER, P_ALERT,
+    P_HOME, P_DEV, P_ENV, P_POWER, P_ALERT,
     P_SWITCH, P_SWDET, P_POE, P_CABLE, P_PORT, P_PKT, P_IP, P_WIRE,
-    P_WIFI, P_WSIG, P_WINFO, P_WIP, P_SCAN,
+    P_WIFI, P_WSIG, P_WINFO, P_WIP, P_SCAN, P_CYBER,
     P_TEST, P_WSPEED, P_ESPEED, P_QUAL, P_PING, P_HOSTS, P_BUFFER,
     P_SECROUTER, P_SECWIFI, P_SECROGUE, P_SECDNS, P_SECSNMP,
     P_SECUPNP, P_SECTLS, P_SECDHCP, P_SECSEG, P_SECARP,
@@ -836,67 +839,67 @@ static struct {
     lv_obj_t *speed, *duplex, *chart, *traffic, *bcast, *up;
     lv_chart_series_t *ser;
     lv_obj_t *blink_lbl;
-} PS;
+} PORT_UI;
 
 static void blink_cb(lv_event_t *e) { (void)e; eth_blink_start(12); }
 
 static void port_create(void)
 {
-    memset(&PS, 0, sizeof(PS));
+    memset(&PORT_UI, 0, sizeof(PORT_UI));
     lv_obj_t *t = page_new(P_PORT, "PORT STATS", C_CYAN);
-    PS.speed = center_label(t, &lv_font_montserrat_28, C_TEXT, 38, "--");
-    PS.duplex = center_label(t, &lv_font_montserrat_12, C_DIM, 70, "NO LINK");
-    lv_obj_set_style_text_letter_space(PS.duplex, 2, 0);
+    PORT_UI.speed = center_label(t, &lv_font_montserrat_28, C_TEXT, 38, "--");
+    PORT_UI.duplex = center_label(t, &lv_font_montserrat_12, C_DIM, 70, "NO LINK");
+    lv_obj_set_style_text_letter_space(PORT_UI.duplex, 2, 0);
 
-    PS.chart = lv_chart_create(t);
-    lv_obj_set_size(PS.chart, 172, 40);
-    lv_obj_align(PS.chart, LV_ALIGN_TOP_MID, 0, 88);
-    lv_chart_set_type(PS.chart, LV_CHART_TYPE_LINE);
-    lv_chart_set_point_count(PS.chart, 48);
-    lv_chart_set_div_line_count(PS.chart, 0, 0);
-    lv_chart_set_update_mode(PS.chart, LV_CHART_UPDATE_MODE_SHIFT);
-    lv_obj_set_style_bg_opa(PS.chart, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(PS.chart, 0, 0);
-    lv_obj_set_style_pad_all(PS.chart, 0, 0);
-    lv_obj_set_style_size(PS.chart, 0, LV_PART_INDICATOR);
-    lv_obj_set_style_line_width(PS.chart, 2, LV_PART_ITEMS);
-    lv_obj_clear_flag(PS.chart, LV_OBJ_FLAG_CLICKABLE);
-    PS.ser = lv_chart_add_series(PS.chart, lv_color_hex(C_CYAN), LV_CHART_AXIS_PRIMARY_Y);
-    lv_chart_set_range(PS.chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
+    PORT_UI.chart = lv_chart_create(t);
+    lv_obj_set_size(PORT_UI.chart, 172, 40);
+    lv_obj_align(PORT_UI.chart, LV_ALIGN_TOP_MID, 0, 88);
+    lv_chart_set_type(PORT_UI.chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(PORT_UI.chart, 48);
+    lv_chart_set_div_line_count(PORT_UI.chart, 0, 0);
+    lv_chart_set_update_mode(PORT_UI.chart, LV_CHART_UPDATE_MODE_SHIFT);
+    lv_obj_set_style_bg_opa(PORT_UI.chart, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(PORT_UI.chart, 0, 0);
+    lv_obj_set_style_pad_all(PORT_UI.chart, 0, 0);
+    lv_obj_set_style_size(PORT_UI.chart, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(PORT_UI.chart, 2, LV_PART_ITEMS);
+    lv_obj_clear_flag(PORT_UI.chart, LV_OBJ_FLAG_CLICKABLE);
+    PORT_UI.ser = lv_chart_add_series(PORT_UI.chart, lv_color_hex(C_CYAN), LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_range(PORT_UI.chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
 
-    kv_row(t, 132, "TRAFFIC", &PS.traffic);
-    kv_row(t, 150, "BC / MC", &PS.bcast);
-    kv_row(t, 168, "LINK UP", &PS.up);
-    pill_btn(t, 189, 112, "BLINK PORT", C_CYAN, blink_cb, &PS.blink_lbl);
+    kv_row(t, 132, "TRAFFIC", &PORT_UI.traffic);
+    kv_row(t, 150, "BC / MC", &PORT_UI.bcast);
+    kv_row(t, 168, "LINK UP", &PORT_UI.up);
+    pill_btn(t, 189, 112, "BLINK PORT", C_CYAN, blink_cb, &PORT_UI.blink_lbl);
 }
 
 static void port_update(void)
 {
     char b[24], c[24];
     if (g.eth_link) {
-        set_fmt(PS.speed, "%d Mb/s", g.eth_speed ? g.eth_speed : 100);
-        set_txt(PS.duplex, g.eth_full ? "FULL DUPLEX" : "HALF DUPLEX");
-        set_col(PS.duplex, g.eth_full ? C_GREEN : C_AMBER);
+        set_fmt(PORT_UI.speed, "%d Mb/s", g.eth_speed ? g.eth_speed : 100);
+        set_txt(PORT_UI.duplex, g.eth_full ? "FULL DUPLEX" : "HALF DUPLEX");
+        set_col(PORT_UI.duplex, g.eth_full ? C_GREEN : C_AMBER);
     } else {
-        set_txt(PS.speed, "--");
-        set_txt(PS.duplex, "NO LINK");
-        set_col(PS.duplex, C_RED);
+        set_txt(PORT_UI.speed, "--");
+        set_txt(PORT_UI.duplex, "NO LINK");
+        set_col(PORT_UI.duplex, C_RED);
     }
     uint16_t mx = 10;
     for (int i = 0; i < 48; i++) if (g.fps_hist[i] > mx) mx = g.fps_hist[i];
-    lv_chart_set_range(PS.chart, LV_CHART_AXIS_PRIMARY_Y, 0, mx + mx / 5);
-    for (int i = 0; i < 48; i++) PS.ser->y_points[i] = g.fps_hist[i];
-    lv_chart_refresh(PS.chart);
+    lv_chart_set_range(PORT_UI.chart, LV_CHART_AXIS_PRIMARY_Y, 0, mx + mx / 5);
+    for (int i = 0; i < 48; i++) PORT_UI.ser->y_points[i] = g.fps_hist[i];
+    lv_chart_refresh(PORT_UI.chart);
 
     fmt_count(c, sizeof(c), g.bps);
-    set_fmt(PS.traffic, "%u f/s  %sB/s", (unsigned)g.fps, c);
-    set_fmt(PS.bcast, "%u%% / %u%%", (unsigned)g.bc_pct, (unsigned)g.mc_pct);
-    set_col(PS.bcast, g.bc_pct > 30 && g.fps > 50 ? C_RED : C_TEXT);
+    set_fmt(PORT_UI.traffic, "%u f/s  %sB/s", (unsigned)g.fps, c);
+    set_fmt(PORT_UI.bcast, "%u%% / %u%%", (unsigned)g.bc_pct, (unsigned)g.mc_pct);
+    set_col(PORT_UI.bcast, g.bc_pct > 30 && g.fps > 50 ? C_RED : C_TEXT);
     if (g.eth_link && g.link_up_ms) {
         fmt_dur(b, sizeof(b), (now_ms() - g.link_up_ms) / 1000);
-        set_fmt(PS.up, "%s  %u flap%s", b, (unsigned)g.link_flaps, g.link_flaps == 1 ? "" : "s");
-    } else set_fmt(PS.up, "down  %u flaps", (unsigned)g.link_flaps);
-    set_txt(PS.blink_lbl, g.blinking ? "BLINKING..." : "BLINK PORT");
+        set_fmt(PORT_UI.up, "%s  %u flap%s", b, (unsigned)g.link_flaps, g.link_flaps == 1 ? "" : "s");
+    } else set_fmt(PORT_UI.up, "down  %u flaps", (unsigned)g.link_flaps);
+    set_txt(PORT_UI.blink_lbl, g.blinking ? "BLINKING..." : "BLINK PORT");
 }
 
 
@@ -1140,6 +1143,93 @@ static void dev_update(void)
 
 
 
+
+static struct { lv_obj_t *state, *temp, *humidity, *pressure, *gas, *bus; } EN;
+
+static struct { lv_obj_t *state, *counts, *survey, *capture, *ble; } CY;
+static volatile bool cyber_control_busy;
+
+static void cyber_control_task(void *arg)
+{
+    cyber_command((const char *)arg, "", 30);
+    cyber_control_busy = false;
+    vTaskDelete(NULL);
+}
+
+static void cyber_button(lv_event_t *event)
+{
+    if (cyber_control_busy) return;
+    cyber_summary_t summary;
+    if (!cyber_summary(&summary)) return;
+    lv_obj_t *label = lv_obj_get_child(lv_event_get_target(event), 0);
+    const char *command = label == CY.survey ? (summary.survey ? "survey-off" : "survey-on") :
+                          label == CY.capture ? (summary.capture ? "capture-stop" : "capture-wifi") : "ble-scan";
+    cyber_control_busy = true;
+    if (xTaskCreate(cyber_control_task, "cyber_control", 4096, (void *)command, 1, NULL) != pdPASS) {
+        cyber_control_busy = false;
+        toast_show("Not enough free memory", C_AMBER);
+    }
+}
+
+static void cyber_create(void)
+{
+    memset(&CY, 0, sizeof(CY));
+    lv_obj_t *page = page_new(P_CYBER, "CYBERDECK", C_CYAN);
+    CY.state = center_label(page, &lv_font_montserrat_12, C_DIM, 44, "Internal flash recorder");
+    CY.counts = center_label(page, &lv_font_montserrat_14, C_CYAN, 73, "0 packets saved");
+    pill_btn(page, 103, 170, "START SURVEY", C_GREEN, cyber_button, &CY.survey);
+    pill_btn(page, 137, 182, "RECORD WI-FI 30s", C_CYAN, cyber_button, &CY.capture);
+    pill_btn(page, 171, 170, "SCAN BLE 8s", C_VIOLET, cyber_button, &CY.ble);
+    center_label(page, &lv_font_montserrat_12, C_DIM, 204, "Files: Wi-Fi web GUI");
+}
+
+static void cyber_update(void)
+{
+    cyber_summary_t summary;
+    if (!cyber_summary(&summary)) return;
+    set_txt(CY.state, summary.ble_busy ? "Listening for BLE devices" : summary.message);
+    if (summary.capture) set_fmt(CY.counts, "%u packets / %ds left", (unsigned)summary.saved, summary.seconds);
+    else set_fmt(CY.counts, "%u saved / %u dropped", (unsigned)summary.saved, (unsigned)summary.dropped);
+    set_txt(CY.survey, summary.survey ? "STOP SURVEY" : "START SURVEY");
+    set_txt(CY.capture, summary.capture ? "STOP RECORDING" : "RECORD WI-FI 30s");
+    set_txt(CY.ble, summary.ble_busy ? "BLE SCANNING..." : "SCAN BLE 8s");
+}
+
+static void env_create(void)
+{
+    memset(&EN, 0, sizeof(EN));
+    lv_obj_t *t = page_new(P_ENV, "ENVIRONMENT", C_GREEN);
+    EN.state = center_label(t, &lv_font_montserrat_12, C_DIM, 42, "Searching for BME688");
+    lv_obj_set_width(EN.state, 170);
+    lv_label_set_long_mode(EN.state, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    kv_row(t, 68, "TEMP", &EN.temp);
+    kv_row(t, 92, "HUMIDITY", &EN.humidity);
+    kv_row(t, 116, "PRESSURE", &EN.pressure);
+    kv_row(t, 140, "GAS", &EN.gas);
+    EN.bus = center_label(t, &lv_font_montserrat_12, C_DIM, 170, "SDA 1 / SCL 2");
+    center_label(t, &lv_font_montserrat_12, C_DIM, 190, "BME688 / gas resistance");
+}
+
+static void env_update(void)
+{
+    bst_lock();
+    env_t e = g.env;
+    bst_unlock();
+    bool fresh = e.valid && now_ms() - e.last_ms <= 10000;
+    set_txt(EN.state, e.status);
+    set_col(EN.state, fresh ? C_GREEN : C_AMBER);
+    if (fresh) {
+        set_fmt(EN.temp, "%.1f %s", cfg.units_c ? e.temperature_c : c2f(e.temperature_c), cfg.units_c ? "C" : "F");
+        set_fmt(EN.humidity, "%.1f %%", e.humidity_pct);
+        set_fmt(EN.pressure, "%.1f hPa", e.pressure_hpa);
+    } else {
+        set_txt(EN.temp, "--"); set_txt(EN.humidity, "--"); set_txt(EN.pressure, "--");
+    }
+    if (fresh && e.gas_valid) set_fmt(EN.gas, "%.1f kOhm", e.gas_kohm);
+    else set_txt(EN.gas, fresh ? "warming" : "--");
+    if (e.present) set_fmt(EN.bus, "0x%02x / SDA %d SCL %d", e.address, e.sda, e.scl);
+    else set_txt(EN.bus, "Check 3.3V / GND / I2C");
+}
 
 static struct { lv_obj_t *src, *batt, *volt, *chg, *usb, *poe, *note; } PW;
 static void power_create(void)
@@ -1977,6 +2067,7 @@ static void bt_tap(lv_event_t *e)
 static void bt_forget(lv_event_t *e)
 {
     (void)e;
+    if (!cfg.ble) { toast_show("Enable Bluetooth first", C_AMBER); return; }
 
     uint32_t t = lv_tick_get();
     if (BT.forget_t && t - BT.forget_t < 3000) { BT.forget_t = 0; ble_forget_all(); toast_show(LV_SYMBOL_TRASH "  Phones forgotten", C_AMBER); }
@@ -1992,6 +2083,7 @@ static void btset_create(void)
     BT.val[B_PHONES] = tap_row(t, 114, "PAIRED", NULL, B_PHONES);
     BT.name = center_label(t, &lv_font_montserrat_12, C_DIM, 140, "");
     pill_btn(t, 166, 160, "FORGET PHONES", C_AMBER, bt_forget, &BT.forget_lbl);
+    center_label(t, &lv_font_montserrat_12, C_DIM, 198, "Mode change restarts");
 }
 static void btset_update(void)
 {
@@ -2099,6 +2191,8 @@ static void pin_overlay_update(void)
 
 static void (*const builders[P_COUNT])(void) = {
     [P_HOME] = home_create, [P_DEV] = dev_create, [P_POWER] = power_create, [P_ALERT] = alert_create,
+    [P_ENV] = env_create,
+    [P_CYBER] = cyber_create,
     [P_SWITCH] = switch_create, [P_SWDET] = swdet_create, [P_POE] = poe_create, [P_CABLE] = cable_create,
     [P_PORT] = port_create, [P_PKT] = pkt_create, [P_IP] = ip_create, [P_WIRE] = wire_create,
     [P_WIFI] = wifi_create, [P_WSIG] = wsig_create, [P_WINFO] = winfo_create, [P_WIP] = wip_create, [P_SCAN] = scan_create,
@@ -2112,6 +2206,8 @@ static void (*const builders[P_COUNT])(void) = {
 };
 static void (*const updaters[P_COUNT])(void) = {
     [P_HOME] = home_update, [P_DEV] = dev_update, [P_POWER] = power_update, [P_ALERT] = alert_update,
+    [P_ENV] = env_update,
+    [P_CYBER] = cyber_update,
     [P_SWITCH] = switch_update, [P_SWDET] = swdet_update, [P_POE] = poe_update, [P_CABLE] = cable_update,
     [P_PORT] = port_update, [P_PKT] = pkt_update, [P_IP] = ip_update, [P_WIRE] = NULL,
     [P_WIFI] = wifi_update, [P_WSIG] = wsig_update, [P_WINFO] = winfo_update, [P_WIP] = wip_update, [P_SCAN] = scan_update,

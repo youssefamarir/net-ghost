@@ -13,5 +13,5 @@ mkdir -p firmware
 cp .pio/build/esp32s3-eth/bootloader.bin firmware/bootloader.bin
 cp .pio/build/esp32s3-eth/partitions.bin firmware/partition-table.bin
 cp .pio/build/esp32s3-eth/firmware.bin firmware/firmware.bin
-(cd firmware && sha256sum bootloader.bin partition-table.bin firmware.bin > SHA256SUMS)
-echo 'Build complete. Flash with: bash flash_ubuntu.sh'
+"$PYTHON" tools/make_manifest.py firmware
+echo 'Build complete. Flash separately with an explicit port and USB serial.'

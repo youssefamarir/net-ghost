@@ -163,6 +163,34 @@ static void w_test(jw_t *w, bool info)
     }
     jw_raw(w, "]");
 }
+static void w_environment(jw_t *w)
+{
+    bst_lock();
+    env_t e = g.env;
+    bst_unlock();
+    bool fresh = e.valid && now_ms() - e.last_ms <= 10000;
+    jw_b(w, "present", e.present);
+    jw_b(w, "valid", fresh);
+    jw_b(w, "gas_valid", fresh && e.gas_valid);
+    jw_i(w, "address", e.address);
+    jw_i(w, "sda", e.sda); jw_i(w, "scl", e.scl);
+    jw_i(w, "samples", e.samples); jw_i(w, "errors", e.errors);
+    jw_s(w, "status", e.status);
+    jw_key(w, "age_ms");
+    if (e.samples) jw_raw(w, "%lld", (long long)(now_ms() - e.last_ms));
+    else jw_raw(w, "null");
+    jw_key(w, "temperature_c");
+    if (fresh) jw_raw(w, "%.2f", e.temperature_c); else jw_raw(w, "null");
+    jw_key(w, "temperature_f");
+    if (fresh) jw_raw(w, "%.2f", c2f(e.temperature_c)); else jw_raw(w, "null");
+    jw_key(w, "humidity_pct");
+    if (fresh) jw_raw(w, "%.2f", e.humidity_pct); else jw_raw(w, "null");
+    jw_key(w, "pressure_hpa");
+    if (fresh) jw_raw(w, "%.2f", e.pressure_hpa); else jw_raw(w, "null");
+    jw_key(w, "gas_kohm");
+    if (fresh && e.gas_valid) jw_raw(w, "%.2f", e.gas_kohm); else jw_raw(w, "null");
+}
+
 static void w_device(jw_t *w)
 {
     jw_s(w, "fw", FW_VERSION); jw_s(w, "node", g.node_id);
@@ -176,6 +204,7 @@ static void w_device(jw_t *w)
     jw_b(w, "wx", g.wx_valid); jw_i(w, "wx_temp", g.wx_temp); jw_s(w, "wx_cond", g.wx_cond);
     jw_i(w, "epoch", (long)time(NULL));
     jw_b(w, "units_c", cfg.units_c);
+    jw_open(w, "environment"); w_environment(w); jw_close(w);
     jw_i(w, "text_size", cfg.text_size); jw_b(w, "contrast", cfg.contrast); jw_b(w, "animations", cfg.animations);
 }
 static void w_gui(jw_t *w)
@@ -195,6 +224,7 @@ SECTION(json_switch(char *b, size_t n), w_switch(&w))
 SECTION(json_wifi(char *b, size_t n, int maxaps), w_wifi(&w, maxaps))
 SECTION(json_test(char *b, size_t n, bool info), w_test(&w, info))
 SECTION(json_device(char *b, size_t n), w_device(&w))
+SECTION(json_environment(char *b, size_t n), w_environment(&w))
 SECTION(json_gui(char *b, size_t n), w_gui(&w))
 SECTION(json_alerts(char *b, size_t n), w_alerts(&w))
 SECTION(json_quality(char *b, size_t n), w_quality(&w); jw_open(&w, "batt"); w_batt(&w); jw_close(&w))

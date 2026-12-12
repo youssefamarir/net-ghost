@@ -8,6 +8,8 @@
 #include "esp_http_server.h"
 #include "lwip/sockets.h"
 #include "buster.h"
+#include "json.h"
+#include "cyber.h"
 #include "web_page.h"
 
 static const char *TAG = "web";
@@ -37,6 +39,15 @@ static esp_err_t h_status(httpd_req_t *req)
     esp_err_t r = httpd_resp_send(req, b, n);
     free(b);
     return r;
+}
+
+static esp_err_t h_environment(httpd_req_t *req)
+{
+    char b[768];
+    int n = json_environment(b, sizeof(b));
+    httpd_resp_set_type(req, "application/json");
+    nocache(req);
+    return httpd_resp_send(req, b, n);
 }
 
 static esp_err_t h_log(httpd_req_t *req)
@@ -321,6 +332,7 @@ void web_start(void)
     const httpd_uri_t uris[] = {
         { .uri = "/",            .method = HTTP_GET,  .handler = h_root },
         { .uri = "/api/status",  .method = HTTP_GET,  .handler = h_status },
+        { .uri = "/api/sensors", .method = HTTP_GET,  .handler = h_environment },
         { .uri = "/api/log",     .method = HTTP_GET,  .handler = h_log },
         { .uri = "/api/action",  .method = HTTP_POST, .handler = h_action },
         { .uri = "/api/tool",    .method = HTTP_POST, .handler = h_tool },
@@ -337,6 +349,7 @@ void web_start(void)
         { .uri = "/api/report",  .method = HTTP_GET,  .handler = h_report },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(srv, &uris[i]);
+    cyber_register(srv);
     httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, h_redirect);
     ESP_LOGI(TAG, "web GUI up");
 }

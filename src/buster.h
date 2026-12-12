@@ -7,7 +7,17 @@
 #include "poe_decode.h"
 
 #define FW_NAME     "Net Ghost"
-#define FW_VERSION  "2.0.0"
+#define FW_VERSION  "2.2.1"
+
+typedef struct {
+    bool present, valid, gas_valid;
+    uint8_t address;
+    int sda, scl;
+    float temperature_c, humidity_pct, pressure_hpa, gas_kohm;
+    uint32_t samples, errors;
+    int64_t last_ms;
+    char status[64];
+} env_t;
 
 // ---------------- settings (saved in NVS) ----------------
 typedef struct {
@@ -91,6 +101,7 @@ typedef struct {
 
 typedef struct {
     // ===== Ethernet port =====
+    env_t env;
     bool     eth_link, eth_ip, eth_hw;
     int      eth_speed;            // 10 / 100, 0 = unknown
     bool     eth_full;

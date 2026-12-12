@@ -1,3 +1,25 @@
+# 2.2.1
+
+- Added Cyberdeck AP/RSSI CSV surveys, bounded passive Wi-Fi/Ethernet PCAP
+  recording, BSSID filtering and observed management-frame counters.
+- Added an eight-second passive BLE advertisement observer with CSV export;
+  temporary radio/host allocation is released after a scan.
+- Added internal-flash file listing/download/delete and up to six validated
+  diagnostic commands per sequence, plus touchscreen quick controls.
+- Added Bosch BME688 environmental measurements, sensor discovery and
+  unavailable/stale/gas-heater validity handling on screen and in web/API views.
+- Added detection for current and original round-display wiring, with PSRAM
+  disabled where GPIO33-37 are used by the original screen.
+- Reduced DMA/radio/TCP memory use and made the Bluetooth GUI optional by default.
+- Fixed a post-scan HTTP-task stack fault by streaming BLE results into the
+  response buffer. Repeated full-result scans and post-scan API checks pass.
+- Added portable identity-checked backup/flash/verification tools, image
+  manifests, decoder/format/JSON/installer tests and GitHub checks.
+- Retained network diagnostics, read-only security audits and the existing
+  confirmed Ruckus/FastIron SSH VLAN workflow. No absent-module placeholders added.
+
+---
+
 # Net Ghost v2.0
 
 Adds the **switch port VLAN configurator** over SSH.

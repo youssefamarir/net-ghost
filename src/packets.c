@@ -14,6 +14,7 @@
 #include "lwip/inet.h"
 #include "buster.h"
 #include "json.h"
+#include "cyber.h"
 
 static const char *TAG = "pkt";
 
@@ -80,6 +81,7 @@ static int dhcp_type(const uint8_t *b, int len)
 void pkt_process(const uint8_t *buf, uint32_t len)
 {
     if (len < 14) return;
+    cyber_ethernet_frame(buf, len);
 
     struct timeval tv; gettimeofday(&tv, NULL);
     portENTER_CRITICAL(&s_mux);

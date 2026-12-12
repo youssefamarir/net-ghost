@@ -10,7 +10,7 @@ int64_t now_ms(void) { return 600000; }
 float c2f(float c) { return c*1.8f+32; }
 bool poe_is_fresh(void) { return g.poe.valid && g.eth_link && g.sw_found; }
 int main(int argc, char **argv) {
-    (void)argv; memset(&g,0,sizeof g); memset(&cfg,0,sizeof cfg);
+    memset(&g,0,sizeof g); memset(&cfg,0,sizeof cfg);
     cfg.contrast=true; cfg.animations=true; cfg.text_size=argc>1;
     g.eth_link=g.eth_ip=g.eth_hw=g.eth_full=true;g.eth_speed=100;
     strcpy(g.ip,"192.0.2.10");strcpy(g.mask,"255.255.255.0");strcpy(g.gw,"192.0.2.1");strcpy(g.dns,"192.0.2.1");strcpy(g.mac,"02:00:00:00:00:01");
@@ -24,6 +24,17 @@ int main(int argc, char **argv) {
     poe_reset(&g.poe);uint8_t v[]={0,0x12,0x0f,2,0x0f,1,5,0x12,0,130,1,44};poe_lldp(&g.poe,v,sizeof v);g.poe.seen_ms=590000;
     g.chip_temp=38;g.heap_free=120000;g.heap_min=90000;strcpy(g.node_id,"qa-fixture");strcpy(g.ap_ssid,"NetAlly-QA");strcpy(g.ap_pass,"qa-only-123");strcpy(g.ap_ip,"192.168.4.1");strcpy(g.reset_reason,"power-on");
     for(int i=0;i<48;i++){g.rssi_hist[i]=-50-i%12;g.fps_hist[i]=i*3;}
+    if (argc > 1 && !strncmp(argv[1], "sensor-", 7)) {
+        g.env.present = g.env.valid = true;
+        g.env.gas_valid = strcmp(argv[1], "sensor-warming") != 0;
+        g.env.temperature_c = 24.5f;
+        g.env.humidity_pct = 45.25f;
+        g.env.pressure_hpa = 1013.25f;
+        g.env.gas_kohm = 75.5f;
+        g.env.samples = 3; g.env.address = 0x77; g.env.sda = 1; g.env.scl = 2;
+        g.env.last_ms = !strcmp(argv[1], "sensor-stale") ? 580000 : 599000;
+        strcpy(g.env.status, "Fixture");
+    }
     char b[16384];int n=build_status_json(b,sizeof b);assert(n>0 && n<(int)sizeof(b)-1);fwrite(b,1,n,stdout);fputc('\n',stdout);
     return 0;
 }

@@ -1,0 +1,17 @@
+{
+  "version": "2.2.1",
+  "chip": "esp32s3",
+  "flash_mode": "dio",
+  "flash_size": "16MB",
+  "flash_freq": "80m",
+  "offsets": {
+    "bootloader.bin": "0x0",
+    "partition-table.bin": "0x8000",
+    "firmware.bin": "0x10000"
+  },
+  "sha256": {
+    "bootloader.bin": "505b16ab59edfab728766c913d3566354ed1a7c92c7bd70ad204c728e7bbb3ae",
+    "partition-table.bin": "6f0657eb6b8007c0dbfed6f64cf7a0d59f8ee1752af898e2f66dd218846b1835",
+    "firmware.bin": "7cc5e8a0f855b7fd5614e930580c5e383e0cb1ccd0eca7fcfc6a5008be6473ee"
+  }
+}
