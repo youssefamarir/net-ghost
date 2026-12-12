@@ -63,7 +63,7 @@ static void defaults(void)
     cfg.battery = false;
     cfg.hotspot = true;
     cfg.blink_s = 12;
-    cfg.ble = true;
+    cfg.ble = false;
     cfg.ble_pin = true;
     snprintf(cfg.ap_pass, sizeof(cfg.ap_pass), "%s", AP_PASS);
     snprintf(cfg.s_mask, sizeof(cfg.s_mask), "255.255.255.0");

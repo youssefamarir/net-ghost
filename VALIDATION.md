@@ -1,3 +1,84 @@
+# Net Ghost 2.2.1 validation
+
+Release images were built with PlatformIO Espressif32 6.12.0, ESP-IDF 5.5.0,
+GCC 14.2.0 and LVGL 8.4, then installed and read-back verified on a 16 MB ESP32-S3
+using the original round-display wiring. Version metadata, checksum and image
+validation hash were checked. Public firmware hashes are in
+[`firmware/SHA256SUMS`](firmware/SHA256SUMS) and the
+[`manifest`](firmware/manifest.json).
+
+The public images are the same three image files used for that verified install.
+The app image is 2,073,616 bytes; linked static RAM is 95,992 bytes and linked
+flash usage is 2,073,211 bytes of the 4 MB app partition. These linker figures do
+not include additional runtime allocations.
+
+## Hardware checks completed
+
+| Check | Observed result |
+|---|---|
+| Board detection | Original GC9A01/CST816S wiring selected; display initializes at 40 MHz SPI with DMA |
+| W5500 | Driver and Ethernet network interface initialize |
+| BME688 | Detected at 0x77 on SDA 1 / SCL 2; live temperature, humidity, pressure and heater-valid gas resistance |
+| Local web/API | HTTP 200 for `/`, `/api/status`, `/api/sensors`, `/api/cyber`, `/api/files` |
+| AP survey | CSV created, appended, saved and downloaded |
+| Wi-Fi capture | Five-second recording: 189 packet records / 45,320 bytes; complete PCAP structure and download size checked |
+| Storage retention | Earlier 171-record and 135-record PCAP files remain readable across normal firmware updates |
+| BLE observer | Repeated eight-second scans; up to 20 device records, hundreds of observed advertisements, CSV save/download |
+| Post-scan regression | Full-result BLE scans followed by all five HTTP checks pass without reboot; BME688 samples continue |
+| Bad input | Invalid file paths and unsupported sequence commands return HTTP 400 |
+| Diagnostic sequence | TCP port 80 checked on the tester's own loopback interface |
+
+BLE radio/host teardown returns free heap to roughly 67-70 KB before the scan
+task releases its own stack. A 2.2.0 regression exposed excessive HTTP stack
+usage after full BLE results. Version 2.2.1 serializes the BLE JSON directly into
+the heap response buffer instead of using a 3.5 KB local array. Repeated
+scan-to-dashboard cycles exercise this exact path.
+
+## Host checks
+
+`python tools/check_host.py` runs:
+
+- PCAP Ethernet/Radiotap headers, timestamps, snapshot truncation and invalid
+  record rejection.
+- Existing PoE decoder tests for malformed/truncated TLVs, 802.3/LLDP-MED/CDP
+  roles, class/pair fields and power scaling.
+- JSON serialization for missing, valid, heater-warming and stale BME688 states.
+- Syntax checks for both generated GUI scripts.
+- Installer regressions for device-identity mismatch, corrupted image manifests
+  and invalid application descriptors. These tests do not access real USB ports.
+
+An isolated headless Edge smoke test at 390 px and 1000 px also exercised all ten
+web tabs, units, AP/BLE rendering, file links and hostile labels remaining text.
+The optional Windows helper is `tests/test_web.cjs`; it needs the host JSON
+fixture executable at `tests/json-test.exe` and Edge installed.
+
+GitHub Actions repeats host checks and a clean Ubuntu firmware build. The SENTRY
+repository separately checks its CAD source and derived exports.
+
+## Scope limits
+
+Live Ethernet packet capture and Ruckus/FastIron SSH VLAN changes have not been
+tested against a connected switch. Touchscreen taps and Bluetooth-GUI pairing
+remain separate physical checks; the passive BLE advertisement scanner was
+tested on the board. No DRC, calibration or certification claims are inferred
+from these firmware tests.
+
+Device-specific serial numbers, full flash backups, user credentials, captures
+and raw logs stay local and are not part of this public validation record.
+
+## Repeating board checks
+
+See [flashing and local checks](FLASH_UBUNTU.md). After a BLE scan, run the local
+HTTP check again. Use a network you are authorized to record and inspect the
+downloaded PCAP in Wireshark. Each hardware layout and network/switch combination
+needs its own bring-up check.
+
+---
+
+## Historical validation records
+
+The records below describe older versions and their memory configurations.
+
 # v1.6 validation
 
 Done here (no hardware attached):

@@ -1,94 +1,134 @@
 # Net Ghost
 
-A handheld network diagnostics and security tester built on an ESP32-S3. It plugs into a wall jack or switch port, runs a full set of wired and Wi-Fi checks, and shows the results three ways: on its own round touchscreen, on a phone or laptop through a web interface the device serves itself, and over Bluetooth LE. Written in C on ESP-IDF, with an LVGL touch UI.
+**Handheld network diagnostics, passive packet analysis and environmental sensing
+on an ESP32-S3.** C / ESP-IDF 5.5 / LVGL 8.4 / W5500 Ethernet.
 
-It started as an environmental monitor for network closets ([sentry-prototype](https://github.com/youssefamarir/sentry-prototype)) and grew into a tester for IT technicians.
+Net Ghost identifies a switch port, tests connectivity, checks common network
+misconfigurations and records traffic for analysis. Results are available on the
+round touchscreen, the device's own web dashboard and an optional Bluetooth GUI.
+It grew out of the [SENTRY environmental monitor](https://github.com/youssefamarir/sentry-prototype).
 
 ![Net Ghost web interface](images/web-gui.png)
 
-## What it does
+## Version 2.2.1
 
-**Wired diagnostics**
-- AutoTest on plug-in: link, DHCP, gateway, DNS, internet (HTTPS), and switch, each pass/warn/fail with timing
-- Switch and port discovery over LLDP, LLDP-MED, CDP and FDP: switch name, port, data and voice VLAN, mode, management IP, model, PoE advertisements
-- Live port statistics: negotiated speed/duplex, frames/s, broadcast/multicast share, link uptime and drops, and a "blink port" that flashes the switch port LED to find it
-- Packet analyzer with protocol breakdown, top talkers, and `.pcap` export for Wireshark
-- IP configuration, DHCP renew, static addressing
+This release adds the Cyberdeck workbench and real BME688 environmental readings,
+restores compatibility with the original round-display wiring, and fixes an
+HTTP-task stack fault when viewing a full BLE scan result list.
 
-**Wi-Fi**
-- Signal, SSID, channel, PHY mode, security, BSSID
-- Scan: strongest networks, open networks flagged, channel load, quietest of 1/6/11
+| Area | Capabilities |
+|---|---|
+| Wired diagnostics | Link/DHCP/gateway/DNS/internet AutoTest, static addressing, live port statistics, port LED blink |
+| Switch discovery | LLDP, LLDP-MED, CDP and FDP; switch name, port, management IP, VLANs, model and advertised PoE information |
+| Wi-Fi | SSID/BSSID, RSSI, security, channel load, AP survey logs, bounded passive PCAP recording and BSSID filtering |
+| BLE | Eight-second passive advertisement scan, up to 20 device records, RSSI/name/address/type and CSV export |
+| Packet analysis | Existing protocol/top-talker analyzer plus bounded Wi-Fi/Ethernet files for Wireshark |
+| Network tools | Ping, traceroute, DNS, TCP port checks, common-port scan, host inventory, link-quality sampling, Wake-on-LAN and bufferbloat sampling |
+| Cyberdeck files | Internal flash storage, CSV/PCAP downloads, protected active recordings and explicit deletion |
+| Command sequences | Up to six validated ping/DNS/TCP/trace steps with results in Tools |
+| Environment | BME688 temperature, humidity, pressure and raw gas resistance; stale/unavailable handling |
+| Switch configuration | Existing Ruckus ICX/FastIron SSH VLAN configuration with command preview and confirmation |
 
-**Network tools** (on the screen and in the GUI)
-- Ping, traceroute, DNS lookup, TCP port check, 21-port common scan, subnet host inventory (IP, MAC, vendor, name), link quality (100-ping loss/latency/jitter), Wake-on-LAN, bufferbloat grade
+The read-only security tools check weak network settings: exposed services,
+Wi-Fi security, suspected rogue APs, DNS, SNMP, UPnP, TLS, rogue DHCP and segment
+isolation. The ARP inspection self-test announces only the tester's own address.
+Use the tester on networks and devices you own or are authorized to check.
 
-**Security audit — read-only**
+## Start using the device
 
-These look for weak settings on your own network. They do not attack, spoof, deauthenticate, or capture anyone else's traffic.
-- Router scan (risky open admin services on the gateway), Wi-Fi audit (open/WEP/old-WPA, WPA3 adoption), rogue-AP / evil-twin detection, DNS hijack check, SNMP default-community check, UPnP exposure scan, TLS certificate/version/expiry check, rogue-DHCP watch, segment/VLAN isolation test, and an ARP-inspection self-test that proves whether the LAN lacks Dynamic ARP Inspection by announcing only the device's own address.
+1. Power the flashed board and wait for the interface to start.
+2. Join its **NetGhost-XXXX** hotspot; the suffix comes from the device identity.
+   The factory default password is **buster1234**. Change it in Settings.
+3. Open **http://192.168.4.1/**. Ethernet or joined Wi-Fi URLs appear on Device.
+4. Use **Device** for sensor values, **Cyberdeck** for logs/captures/BLE and
+   **Config** for the existing SSH switch workflow.
 
-**Interfaces**
-- On-device LVGL UI with a 2-D column layout (Device / Switch / Wi-Fi / Tools / Security / Settings / Connect)
-- Web GUI served from the board's own Wi-Fi hotspot, with captive portal and a QR code to join
-- Bluetooth LE service and a web-Bluetooth GUI with PIN pairing, for a companion app
+On the round screen, swipe to the Wi-Fi column and down to Cyberdeck for survey,
+30-second Wi-Fi recording and eight-second BLE-scan buttons. Environment is in
+the Device column. The web interface provides file downloads and full controls.
 
-### Not built, by design
+The dashboard is local HTTP, so use it on trusted networks. Credentials entered
+for switch SSH sessions are not saved by the switch-config feature. No user
+captures, flash backups, local credentials or personal device logs are included
+in this repository or release archive.
 
-Keyloggers, BadUSB/HID injection, gateway ARP-spoofing, Wi-Fi deauth, or anything that captures or redirects someone else's data. Those are attacks, not susceptibility checks. The security tools here are read-only audits of a network you own.
+## Build and install
 
-## Hardware
+The target has **16 MB flash**. Two round-display layouts are detected; see
+[hardware and pin maps](docs/HARDWARE.md). PSRAM remains disabled because the
+original LCD uses GPIO33-37. Bluetooth GUI starts off to preserve internal RAM;
+temporary BLE scanning releases its controller/host memory afterward.
 
-Waveshare ESP32-S3-ETH (W5500 Ethernet + PoE module) with a 1.28" GC9A01 round touchscreen and CST816S touch.
+### Build from source
 
-| Signal | GPIO |
-|---|---:|
-| LCD SCLK / MOSI / MISO | 38 / 40 / 39 |
-| LCD CS / DC / RST / BL | 42 / 41 / 18 / 15 |
-| Touch SDA / SCL / INT / RST | 17 / 16 / 43 / 44 (I2C addr 0x15) |
-| W5500 SCLK / MISO / MOSI / CS | 13 / 12 / 11 / 14 |
-| W5500 INT / RST | 10 / 9 |
+Install PlatformIO, then:
 
-GPIO numbers, not header positions. Keep your known-working VCC/GND wiring.
+```sh
+cp src/secrets.example.h src/secrets.h
+python tools/make_web.py
+pio run -e esp32s3-eth
+```
 
-## Build and flash
+The example credentials are placeholders; Wi-Fi/MQTT/weather can also be set
+later. Windows users can run `./Build-NetGhost.ps1`; Ubuntu users can run
+`bash build_ubuntu.sh`. Generated application files are in
+`.pio/build/esp32s3-eth/`. Flashing is a separate, explicit step.
 
-Firmware is C on ESP-IDF 5.5 with LVGL 8.4, built through PlatformIO.
+### Install a release
 
-1. Copy `src/secrets.example.h` to `src/secrets.h`. Every value is optional and can also be set later from the GUI, so the defaults are fine to start.
-2. Build and flash from PlatformIO:
-   ```
-   pio run -t upload
-   ```
-3. Prebuilt binaries are in `firmware/` if you'd rather flash without building. Ubuntu flashing steps are in [FLASH_UBUNTU.md](FLASH_UBUNTU.md).
+Download the [latest release](https://github.com/youssefamarir/net-ghost/releases/latest)
+or use the current images in `firmware/`. The checked installer validates hashes
+and version metadata, matches the selected USB serial, saves a complete 16 MB
+backup if one is not supplied, and verifies the written images.
 
-The on-device web GUI is generated from `web/index.html` into `src/web_page.h` at build time by `tools/make_web.py` — edit the HTML, not the generated header.
+```sh
+python -m pip install -r tools/requirements.txt
+python -m serial.tools.list_ports -v
+python tools/flash_verified.py --port YOUR_PORT --serial YOUR_USB_SERIAL
+```
 
-## What it measures, and what it can't
+For a local build, add `--images .pio/build/esp32s3-eth`. Normal updates preserve
+settings and recorded files. `--erase` explicitly removes them after backup.
+See [complete flashing instructions](FLASH_UBUNTU.md) for offsets, Windows/Linux
+examples and the identity guard for direct PlatformIO uploads.
 
-The board is honest about its hardware limits rather than printing invented numbers:
-- **Cable length and four-pair wiremap:** not available — the W5500 has no TDR or pair-testing hardware.
-- **PoE voltage/current/watts:** not measured — the PoE module is a power supply, not a meter. PoE values come only from switch LLDP/CDP advertisements.
-- **Speed test:** a bounded single-connection HTTPS throughput sample on the tester (via Cloudflare), not an ISP-plan measurement. The ESP32-S3 is a 2.4 GHz single-antenna radio doing HTTPS on its own CPU, so expect ~15–30 Mbps on Wi-Fi and ~5–10 Mbps on Ethernet (W5500 over SPI). The board is the bottleneck, not the link.
+## What was verified
 
-Full details are in [CHANGELOG.md](CHANGELOG.md), and the exact tests run against each build are in [VALIDATION.md](VALIDATION.md).
+Version 2.2.1 was installed and read-back verified on the ESP32-S3. Checks covered
+the original display initialization, BME688 samples, AP survey CSVs, passive
+Wi-Fi PCAP recording/download, BLE scanning and repeated post-scan HTTP requests.
+The final release images have the same hashes as those installed on the device.
 
-## Repo layout
+Live Ethernet capture and SSH VLAN changes still require testing against a
+connected switch. Physical touchscreen taps and Bluetooth-GUI pairing are also
+separate from the tested BLE advertisement scanner. See the
+[validation record](VALIDATION.md) for the test matrix and measured limits.
+
+## Limits that matter
+
+- Wi-Fi is **2.4 GHz**. Recording stays on the active channel and preserves
+  encrypted payloads as received. It is not an offline Wi-Fi decryption tool.
+- Captures use **512-byte snapshots**, a **2 MB file cap** and **5-300 second**
+  duration bounds. Queue drops are visible. Ethernet sees frames delivered to
+  its port, not the whole switched network.
+- BLE discovery observes advertisements, not established Bluetooth connections.
+- BME688 reports raw gas resistance, not a calibrated IAQ/CO2/smoke measurement.
+- W5500 does not provide cable TDR, four-pair wiremap or direct PoE metering.
+- There are no added GPS, SD, NFC, sub-GHz or IR module placeholders.
+
+## Project map
 
 | Path | Contents |
 |---|---|
-| `src/` | Firmware (display, UI, Wi-Fi, Ethernet, web server, BLE, tools, packets, security, switch config) |
-| `web/` | Web and Bluetooth GUI source (`index.html`, `ble.html`) |
-| `components/libssh2/` | On-device SSH client for the switch VLAN configurator |
-| `firmware/` | Prebuilt binaries and build log |
-| `tests/` | PoE decoder and JSON fixture tests |
-| `FLASH_UBUNTU.md` / `VALIDATION.md` / `CHANGELOG.md` | Flashing, validation status, version history |
+| `src/` | Firmware, LVGL UI, radio/network drivers, sensor driver, APIs and recording service |
+| `src/board.c`, `src/board.h` | Detected display/touch wiring |
+| `src/cyber.c`, `src/ble_scanner.c`, `src/pcap_file.c` | Survey/capture/files/sequence service, BLE observer and PCAP encoder |
+| `src/switchcfg.c` | SSH switch configuration |
+| `web/` | Web GUI source and generated Bluetooth page |
+| `tools/` | Web generation, identity-checked flash/log helpers and manifest generator |
+| `tests/` | Host C, JSON and installer regression tests; optional Windows browser smoke test |
+| `firmware/` | Current prebuilt images, version manifest and SHA-256 checksums |
+| `docs/` | Cyberdeck usage/API and hardware details |
 
-## Screenshots
-
-The web interface (served by the device):
-
-| Port | Tools | Device |
-|---|---|---|
-| ![Port](images/web-gui-port.png) | ![Tools](images/web-gui-tools.png) | ![Device](images/web-gui-device.png) |
-
-*(The round on-device screen has its own UI; add photos of the hardware here.)*
+Read [Cyberdeck usage](docs/CYBERDECK.md), [hardware](docs/HARDWARE.md),
+[validation](VALIDATION.md) and the [changelog](CHANGELOG.md).

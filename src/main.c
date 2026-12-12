@@ -30,6 +30,8 @@
 #include "display.h"
 #include "ui.h"
 #include "json.h"
+#include "board.h"
+#include "cyber.h"
 #include "secrets.h"
 
 static const char *TAG = "buster";
@@ -42,6 +44,9 @@ void wifi_start(void);
 void ble_start(void);
 void web_start(void);
 void battery_start(void);
+void sensors_start(void);
+void local_api_check_start(void);
+void local_console_poll(void);
 
 
 
@@ -146,6 +151,7 @@ static void device_task(void *a)
     temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80);
     if (temperature_sensor_install(&tc, &ts) == ESP_OK) temperature_sensor_enable(ts);
     while (1) {
+        local_console_poll();
         float c;
         if (ts && temperature_sensor_get_celsius(ts, &c) == ESP_OK) g.chip_temp = c;
         g.heap_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -282,6 +288,7 @@ static void services_task(void *a)
     eth_start();      HEAP("ethernet");
     wifi_start();     HEAP("wifi");
     ble_start();      HEAP("bluetooth");
+    cyber_start();    HEAP("file tools");
     web_start();      HEAP("web");
 
     setenv("TZ", cfg.tz, 1);
@@ -293,6 +300,7 @@ static void services_task(void *a)
     mqtt_start();
     if (cfg.owm[0]) xTaskCreate(weather_task, "weather", 6144, NULL, 2, NULL);
     xTaskCreate(device_task, "device", 3072, NULL, 2, NULL);
+    local_api_check_start();
     ESP_LOGI(TAG, "all services up, free heap %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     vTaskDelete(NULL);
 }
@@ -314,7 +322,9 @@ void app_main(void)
     nvs_handle_t h;
     if (nvs_open("hist", NVS_READWRITE, &h) == ESP_OK) { nvs_erase_all(h); nvs_commit(h); nvs_close(h); }
 
+    board_detect();
     cfg_load();
+    sensors_start();
     evlog("Boot (%s)", g.reset_reason);
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());

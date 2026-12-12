@@ -1,86 +1,94 @@
-# Flash Net Ghost v2.0 on Ubuntu
+# Build and flash Net Ghost 2.2.1
 
-Use the supplied USB-C data port. Leave the original screen wiring as it is.
+These instructions apply to the 16 MB ESP32-S3/W5500 target with one of the
+[supported display layouts](docs/HARDWARE.md). Select your own port and USB
+serial explicitly; the checked installer does not guess among connected boards.
 
-1. Install Python's virtual-environment support and unzip:
+## Prebuilt firmware: Windows, Linux or macOS
 
-   ```bash
-   sudo apt update
-   sudo apt install -y python3-venv unzip
-   ```
+From the repository or extracted release directory:
 
-2. Give your user access to serial devices (only required once):
+```sh
+python -m pip install -r tools/requirements.txt
+python -m serial.tools.list_ports -v
+python tools/flash_verified.py --port YOUR_PORT --serial YOUR_USB_SERIAL
+```
 
-   ```bash
-   sudo usermod -aG dialout "$USER"
-   ```
+Replace both placeholders with the port and serial reported for the intended
+board. For example, the port may be `COM9` on Windows or `/dev/ttyACM0` on Linux;
+port names alone are not device identities. Close that board's serial monitor
+before flashing. Other connected boards need not be unplugged.
 
-   Log out of Ubuntu and log back in after this command. Group membership must
-   refresh before your terminal can access the ESP32.
+The installer checks the image manifest and app version before opening a port.
+It checks the USB identity before every esptool operation. On the first install
+it saves a full 16 MB recovery image in the ignored `backups/` folder; an existing
+backup must have the full size. Use `--backup PATH` to select one yourself.
 
-3. Download `net-ghost-v2.0.zip` into Downloads and extract it:
+It writes the three images with these settings, then verifies the written data:
 
-   ```bash
-   cd ~/Downloads
-   unzip net-ghost-v2.0.zip
-   cd net-ghost-v2.0
-   ```
+| Image | Offset |
+|---|---|
+| `bootloader.bin` | `0x0` |
+| `partition-table.bin` (or build output `partitions.bin`) | `0x8000` |
+| `firmware.bin` | `0x10000` |
 
-4. Plug in the ESP32 using a USB-C **data** cable, close other serial monitors,
-   and flash:
+Chip: **esp32s3**. Flash: **DIO, 16 MB, 80 MHz**.
+Ordinary updates retain NVS and the recording partition. `--erase` is an explicit
+full-chip erase after backup and removes settings, CSV logs and captures.
 
-   ```bash
-   bash flash_ubuntu.sh
-   ```
+## Build on Windows
 
-   The script installs esptool inside its own Python environment, verifies the
-   supplied binary hashes, identifies an Espressif USB serial port, and writes
-   bootloader, partition table and application. It does **not** run erase-flash
-   or overwrite the NVS settings partition. Saved Wi-Fi, weather key, hotspot
-   password and other saved settings remain in NVS.
+Install the PlatformIO VS Code extension or PlatformIO CLI. In PowerShell:
 
-   If it asks you to choose a port, list ports and pass the right one:
+```powershell
+.\Build-NetGhost.ps1
+python tools/flash_verified.py --port YOUR_PORT --serial YOUR_USB_SERIAL --images .pio/build/esp32s3-eth
+```
 
-   ```bash
-   ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null
-   bash flash_ubuntu.sh /dev/ttyACM0
-   ```
+The build helper creates an ignored placeholder `src/secrets.h` when needed,
+regenerates both web pages and refreshes stale CMake version metadata. Use Python
+with the packages in `tools/requirements.txt` for the flash step.
 
-5. Press RESET if the screen does not restart automatically.
+## Build on Ubuntu
 
-If esptool cannot connect, hold **BOOT**, tap **RESET**, release **BOOT**, and
-run the flash command again. Lower `--baud 460800` to `--baud 115200` in
-`flash_ubuntu.sh` if your USB connection is unreliable. Do not erase flash to
-troubleshoot a connection issue.
-
-## First use
-
-- Swipe left/right for pages; scroll vertically inside the new information pages.
-- In **DISPLAY**, tap TEXT for Standard/Large, CONTRAST, ANIMATE or DL LIMIT.
-- Open **CONNECT** and scan the hotspot QR code. Join the tester's hotspot.
-- Open `http://192.168.4.1` if the captive portal does not open automatically.
-- Use **Wi-Fi → Join a network** before running a Wi-Fi speed test. Your phone
-  being on the tester's hotspot does not mean the tester has joined upstream Wi-Fi.
-- Existing saved settings remain. If a secret was only compiled into the old
-  binary and never saved, enter it once in GUI Settings. This source package
-  contains placeholder credentials, not extracted private credentials.
-
-## Rebuild after changing source
-
-```bash
+```sh
+sudo apt install python3-venv build-essential
 bash build_ubuntu.sh
-bash flash_ubuntu.sh
+bash flash_ubuntu.sh /dev/ttyACM0 YOUR_USB_SERIAL
 ```
 
-`build_ubuntu.sh` pins the build to PlatformIO Espressif32 6.12.0 / ESP-IDF 5.5
-and LVGL 8.4.0. The first build downloads the compiler and SDK and needs internet.
-It regenerates the embedded GUI before compiling and refreshes `firmware/SHA256SUMS`.
+The helpers use local virtual environments. If access to the selected port is
+denied, add your user to the appropriate serial-device group (commonly `dialout`)
+and log out/in before retrying. Neither helper chooses another connected board.
 
-For a serial log after flashing:
+## Direct PlatformIO uploads
 
-```bash
-.venv-flash/bin/python -m serial.tools.miniterm /dev/ttyACM0 115200
+The upload hook requires `NETGHOST_USB_SERIAL` to match the chosen port:
+
+```sh
+NETGHOST_USB_SERIAL=YOUR_USB_SERIAL pio run -e esp32s3-eth -t upload --upload-port YOUR_PORT
 ```
 
-Exit the monitor with Ctrl+]. Touch uses GPIO43/44, so debug output stays on
-native USB rather than the UART0 pins.
+PowerShell equivalent:
+
+```powershell
+$env:NETGHOST_USB_SERIAL = 'YOUR_USB_SERIAL'
+pio run -e esp32s3-eth -t upload --upload-port YOUR_PORT
+```
+
+This direct path performs the usual PlatformIO upload; the separate checked
+installer also supplies full-flash backup and explicit read-back verification.
+
+## Local checks
+
+```sh
+python tools/check_device.py --port YOUR_PORT --serial YOUR_USB_SERIAL --command check --seconds 12
+python tools/check_device.py --port YOUR_PORT --serial YOUR_USB_SERIAL --command cybercheck --seconds 55
+python tools/check_device.py --port YOUR_PORT --serial YOUR_USB_SERIAL --command ble --seconds 18
+```
+
+`check` requests the five local HTTP endpoints. `cybercheck` exercises a survey,
+short passive Wi-Fi capture, local downloads, rejected invalid requests, a TCP
+check against the tester itself and a BLE scan. `ble` repeats only the observer.
+Run `check` after `ble` to exercise the post-scan dashboard regression.
+Logs and backups can contain private information and are excluded from Git.

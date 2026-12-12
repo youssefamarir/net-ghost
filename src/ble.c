@@ -143,6 +143,9 @@ static uint8_t s_job_id, s_req_id;
 static volatile bool s_job_new, s_abort;
 static SemaphoreHandle_t s_job_mx;
 static TaskHandle_t s_api_task;
+static bool s_started;
+
+bool ble_host_ready(void) { return s_synced; }
 
 static void api_write(const uint8_t *d, int n)
 {
@@ -426,6 +429,11 @@ static void adv_start(void)
 
 void ble_apply(void)
 {
+    if (cfg.ble != s_started) {
+        evlog("Applying Bluetooth mode; restarting");
+        device_reboot();
+        return;
+    }
     if (!s_synced) return;
     if (cfg.ble) { adv_start(); return; }
     ble_gap_adv_stop();
@@ -436,6 +444,10 @@ void ble_apply(void)
 
 void ble_forget_all(void)
 {
+    if (!s_started) {
+        evlog("Enable Bluetooth before managing pairings");
+        return;
+    }
     if (s_conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
     ble_store_clear();
     bonds_count();
@@ -480,8 +492,13 @@ static void notify_task(void *p)
 void ble_start(void)
 {
     snprintf(g.ble_name, sizeof(g.ble_name), "Net Ghost %s", g.ap_ssid + strlen(g.ap_ssid) - 4);
+    if (!cfg.ble) {
+        ESP_LOGI(TAG, "Bluetooth off; memory available for network tools (enable in Settings)");
+        return;
+    }
     s_job_mx = xSemaphoreCreateMutex();
     if (nimble_port_init() != ESP_OK) { ESP_LOGE(TAG, "BLE init failed"); return; }
+    s_started = true;
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.reset_cb = on_reset;
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;

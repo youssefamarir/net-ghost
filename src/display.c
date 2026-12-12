@@ -76,7 +76,7 @@ static const lcd_init_t gc9a01_init[] = {
 static esp_lcd_panel_io_handle_t s_io;
 static lv_disp_drv_t s_drv;
 static lv_disp_draw_buf_t s_buf;
-#define BUF_LINES 24
+#define BUF_LINES 12
 
 static bool color_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *e, void *ctx)
 {

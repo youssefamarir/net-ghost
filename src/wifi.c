@@ -14,6 +14,7 @@
 #include "lwip/sockets.h"
 #include "buster.h"
 #include "secrets.h"
+#include "cyber.h"
 
 #ifndef AP_PASS
 #define AP_PASS "buster1234"
@@ -295,7 +296,7 @@ static void wifi_task(void *a)
         g.rssi_hist[sizeof(g.rssi_hist) - 1] = g.wifi_conn ? (int8_t)g.w_rssi : -100;
 
 
-        if (!g.wifi_speed.running && !g.eth_speedtest.running && !g.scanning && (s_scan_req || (g.ap_clients == 0 && t - s_last_scan > 120000))) {
+        if (!cyber_wifi_capturing() && !g.wifi_speed.running && !g.eth_speedtest.running && !g.scanning && (s_scan_req || (g.ap_clients == 0 && t - s_last_scan > 120000))) {
             s_scan_req = false;
             do_scan();
         }

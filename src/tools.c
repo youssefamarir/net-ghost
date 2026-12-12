@@ -1170,19 +1170,26 @@ static void tool_task(void *a)
     vTaskDelete(NULL);
 }
 
-void tool_start(const char *type, const char *arg)
+bool tool_try_start(const char *type, const char *arg)
 {
     bst_lock();
-    if (g.tool_running) { bst_unlock(); return; }
+    if (g.tool_running) { bst_unlock(); return false; }
     snprintf(s_type, sizeof(s_type), "%s", type ? type : "");
     snprintf(s_arg, sizeof(s_arg), "%s", arg ? arg : "");
-    if (!strcmp(s_type, "quality")) { bst_unlock(); quality_start(); return; }
+    if (!strcmp(s_type, "quality")) { bst_unlock(); quality_start(); return true; }
     static const char *noarg[] = { "sweep","speed","wspeed","espeed","secrouter","secwifi","secdns","secarp",
         "secrogue","secsnmp","secupnp","sectls","secdhcp","secseg","buffer" };
     bool need_arg = s_arg[0] == 0;
     for (size_t i = 0; need_arg && i < sizeof(noarg)/sizeof(noarg[0]); i++) if (!strcmp(s_type, noarg[i])) need_arg = false;
-    if (need_arg) { tlog("enter a host first"); bst_unlock(); return; }
+    if (need_arg) { tlog("enter a host first"); bst_unlock(); return false; }
     g.tool_running = true;
     bst_unlock();
-    if (xTaskCreate(tool_task, "tool", 8192, NULL, 3, NULL) != pdPASS) g.tool_running = false;
+    if (xTaskCreate(tool_task, "tool", 8192, NULL, 3, NULL) != pdPASS) {
+        g.tool_running = false;
+        tlog("Not enough free memory to start this tool.");
+        return false;
+    }
+    return true;
 }
+
+void tool_start(const char *type, const char *arg) { (void)tool_try_start(type, arg); }
