@@ -1,5 +1,7 @@
 # Net Ghost
 
+**Skills shown:** embedded C on ESP-IDF, Ethernet and Wi-Fi networking, LLDP/CDP parsing, packet capture, BLE, LVGL UI, memory and stack debugging, verified firmware releases.
+
 **Handheld network diagnostics, passive packet analysis and environmental sensing
 on an ESP32-S3.** C / ESP-IDF 5.5 / LVGL 8.4 / W5500 Ethernet.
 
