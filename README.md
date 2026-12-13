@@ -8,7 +8,7 @@ on an ESP32-S3.** C / ESP-IDF 5.5 / LVGL 8.4 / W5500 Ethernet.
 Net Ghost identifies a switch port, tests connectivity, checks common network
 misconfigurations and records traffic for analysis. Results are available on the
 round touchscreen, the device's own web dashboard and an optional Bluetooth GUI.
-It grew out of the [SENTRY environmental monitor](https://github.com/youssefamarir/sentry-prototype).
+It grew out of the [SENTRY Communications Closet Environmental Monitor](https://github.com/youssefamarir/sentry).
 
 ![Net Ghost web interface](images/web-gui.png)
 
