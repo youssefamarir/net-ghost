@@ -1,16 +1,30 @@
 # Net Ghost
 
-**Skills shown:** embedded C on ESP-IDF, Ethernet and Wi-Fi networking, LLDP/CDP parsing, packet capture, BLE, LVGL UI, memory and stack debugging, verified firmware releases.
+[![Net Ghost on the bench with the Ethernet link light on](images/field/cover.jpg)](https://youssefamarir.github.io/projects/net-ghost/#demo)
 
-**Handheld network diagnostics, passive packet analysis and environmental sensing
-on an ESP32-S3.** C / ESP-IDF 5.5 / LVGL 8.4 / W5500 Ethernet.
+**A handheld Ethernet and Wi-Fi tester I built for my work as a field technician.**
 
-Net Ghost identifies a switch port, tests connectivity, checks common network
-misconfigurations and records traffic for analysis. Results are available on the
-round touchscreen, the device's own web dashboard and an optional Bluetooth GUI.
-It grew out of the [SENTRY Communications Closet Environmental Monitor](https://github.com/youssefamarir/sentry).
+Is the wall jack live? Is the switch offering Power over Ethernet (PoE)? If the device still won’t work, which switch port should the network engineer check?
 
-![Net Ghost web interface](images/web-gui.png)
+I built Net Ghost so I could answer those questions at the jack. When a switch advertises its identity, port and VLAN, I can compare those details with the service the device needs. That has helped me spot misconfigured ports and give the engineer the right interface to check.
+
+| Ethernet link | Switch PoE report | 2.4 GHz signal |
+| --- | --- | --- |
+| ![Net Ghost showing a 100 Mb/s full-duplex connection](images/field/link.jpg) | ![Switch reports PoE enabled and 13.6 W allocated](images/field/poe.jpg) | ![Signal history showing a strong Wi-Fi reading of −44 dBm](images/field/signal.jpg) |
+
+[Watch the field demo](https://youssefamarir.github.io/projects/net-ghost/#demo) · [Read the illustrated field guide](docs/FIELD-GUIDE.md) · [See the hardware](docs/HARDWARE.md) · [Review test results](VALIDATION.md)
+
+## What I check in the field
+
+- **At the jack** I check link speed and duplex and watch for drops. AutoTest times DHCP and checks the gateway, DNS and internet access separately. In the [photo](images/field/autotest.jpg), DHCP took 9.5 seconds while the gateway answered in 1 ms.
+- **At the switch** I use LLDP or CDP information when available. The power screen shows what the switch advertises. It can’t verify voltage at the jack or power under load. A missing PoE advertisement leaves power status unknown.
+- **On Wi-Fi** I compare the 2.4 GHz signal at a known good spot and the problem location. A graph of recent signal strength in dBm makes it easier to spot a sustained drop. I check the access point identity separately so roaming doesn’t skew the comparison.
+
+## Inside the tester
+
+I wrote the firmware in C using ESP-IDF 5.5 on an ESP32-S3. The W5500 handles 10/100 Ethernet. LVGL 8.4 drives the round touchscreen. A local web dashboard and an optional Bluetooth interface offer more space for details. Net Ghost grew out of my [SENTRY environmental monitor](https://github.com/youssefamarir/sentry).
+
+![Net Ghost dashboard showing the port, tools and device views](images/web-gui.png)
 
 ## Version 2.2.1
 
